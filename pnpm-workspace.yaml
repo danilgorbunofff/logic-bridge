@@ -1,0 +1,11 @@
+packages:
+  - packages/*
+  - infrastructure
+
+onlyBuiltDependencies:
+  - electron
+  - esbuild
+  - keytar
+  - onnxruntime-node
+  - protobufjs
+  - sharp

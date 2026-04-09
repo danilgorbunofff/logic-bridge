@@ -1,0 +1,9 @@
+node_modules/
+dist/
+*.env
+.env.local
+.turbo/
+*.log
+.DS_Store
+infrastructure/.terraform/
+infrastructure/terraform.tfstate*
