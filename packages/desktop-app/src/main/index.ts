@@ -12,6 +12,8 @@ import { AuditLogger } from '@logicbridge/mcp-server/security/AuditLogger';
 let mainWindow: BrowserWindow;
 const broker = new PermissionBroker();
 const logger = new AuditLogger();
+let activeSessionId = '';
+let activeUserId = '';
 
 // Pending permission requests awaiting user response from the renderer
 const pendingRequests = new Map<string, {
@@ -199,6 +201,13 @@ app.whenReady().then(async () => {
     }
   });
 
+  // ── IPC: Active session tracking ─────────────────────────────────────────
+
+  ipcMain.on('session:active', (_event, data: { sessionId: string; userId: string }) => {
+    activeSessionId = data.sessionId;
+    activeUserId = data.userId;
+  });
+
   // ── IPC: Audit log reads ───────────────────────────────────────────────────
 
   ipcMain.handle('audit:getRecent', async (_event, limit: number) => {
@@ -210,10 +219,12 @@ app.whenReady().then(async () => {
   powerMonitor.on('suspend', () => {
     mainWindow.webContents.send('system:suspend');
 
+    if (!activeSessionId || !activeUserId) return;
+
     // Fire-and-forget handoff serialization via MCP server REST endpoint
     const payload = JSON.stringify({
-      sessionId: '00000000-0000-0000-0000-000000000000', // placeholder session
-      userId: '00000000-0000-0000-0000-000000000000',
+      sessionId: activeSessionId,
+      userId: activeUserId,
     });
     const req = httpRequest(
       {

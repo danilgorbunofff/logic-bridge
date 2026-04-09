@@ -22,6 +22,19 @@ tar -xzf mcp-server-latest.tar.gz
 # ── Install dependencies ──────────────────────────────────────────────────────
 pnpm install --prod
 
+# ── Install Docker and start Qdrant ───────────────────────────────────────────
+dnf install -y docker
+systemctl enable docker
+systemctl start docker
+docker run -d --restart unless-stopped \
+  -p 6333:6333 \
+  -v /opt/qdrant_storage:/qdrant/storage:z \
+  qdrant/qdrant:v1.17.0
+
+# Wait for Qdrant to be ready
+until curl -sf http://localhost:6333/healthz; do sleep 2; done
+echo "Qdrant is ready"
+
 # ── Start the MCP server in cloud/resume mode ─────────────────────────────────
 # CLOUD_MODE=1 tells index.ts to start in HTTP+SSE transport instead of stdio
 CLOUD_MODE=1 \

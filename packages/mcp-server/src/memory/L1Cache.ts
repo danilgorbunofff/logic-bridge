@@ -48,6 +48,10 @@ export class L1Cache {
     this.sessions.delete(sessionId);
   }
 
+  delete(sessionId: string, entryId: string): void {
+    this.sessions.get(sessionId)?.delete(entryId);
+  }
+
   snapshot(sessionId: string): MemoryEntry[] {
     return this.getAll(sessionId);
   }

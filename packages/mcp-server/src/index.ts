@@ -72,7 +72,7 @@ async function main(): Promise<void> {
   }
 
   // ── REST API for web dashboard ────────────────────────────────────────────
-  startRestServer(memory, logger);
+  startRestServer(memory, logger, handoff);
 
   const isCloudMode = process.env['CLOUD_MODE'] === '1';
 

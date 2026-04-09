@@ -2,8 +2,10 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import type { MemoryOrchestrator } from '../memory/MemoryOrchestrator.js';
 import type { AuditLogger } from '../security/AuditLogger.js';
 import type { AuditEvent, MemoryEntry } from '@logicbridge/shared';
+import type { HandoffSerializer } from '../handoff/HandoffSerializer.js';
 
-const REST_PORT = Number(process.env['REST_PORT'] ?? 3003);
+const REST_PORT = Number(process.env['REST_PORT'] ?? 3001);
+const DASHBOARD_ORIGIN = process.env['DASHBOARD_ORIGIN'] ?? 'http://localhost:3002';
 
 // ── Minimal router — no framework dependency ──────────────────────────────────
 
@@ -37,18 +39,18 @@ function json(res: ServerResponse, status: number, data: unknown): void {
     'Content-Type': 'application/json',
     'Content-Length': Buffer.byteLength(body),
     // Basic CORS for local dashboard only
-    'Access-Control-Allow-Origin': 'http://localhost:3002',
+    'Access-Control-Allow-Origin': DASHBOARD_ORIGIN,
     'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type',
   });
   res.end(body);
 }
 
-export function startRestServer(memory: MemoryOrchestrator, logger: AuditLogger): void {
+export function startRestServer(memory: MemoryOrchestrator, logger: AuditLogger, handoff: HandoffSerializer | null): void {
   const server = createServer(async (req, res) => {
     if (req.method === 'OPTIONS') {
       res.writeHead(204, {
-        'Access-Control-Allow-Origin': 'http://localhost:3002',
+        'Access-Control-Allow-Origin': DASHBOARD_ORIGIN,
         'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
         'Access-Control-Allow-Headers': 'Content-Type',
       });
@@ -122,6 +124,29 @@ export function startRestServer(memory: MemoryOrchestrator, logger: AuditLogger)
         const events = await logger.readRecent(10_000);
         const analytics = computeAnalytics(events);
         json(res, 200, analytics);
+        return;
+      }
+
+      // ── POST /handoff/serialize ──────────────────────────────────────────
+      if (req.method === 'POST' && pathname === '/handoff/serialize') {
+        if (!handoff) {
+          json(res, 503, { error: 'Handoff not configured (missing private key)' });
+          return;
+        }
+        const raw = await readBody(req);
+        let body: { sessionId?: string; userId?: string };
+        try {
+          body = JSON.parse(raw) as typeof body;
+        } catch {
+          json(res, 400, { error: 'Invalid JSON body' });
+          return;
+        }
+        if (!body.sessionId || !body.userId) {
+          json(res, 400, { error: 'sessionId and userId are required' });
+          return;
+        }
+        const s3Key = await handoff.serialize(body.sessionId, body.userId);
+        json(res, 200, { success: true, s3Key });
         return;
       }
 

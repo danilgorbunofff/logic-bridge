@@ -26,7 +26,7 @@ export class HandoffSerializer {
       userId,
       createdAt: new Date().toISOString(),
       l1Snapshot,
-      pendingTasks: [],
+      pendingTasks: this.memory.getTasks(sessionId),
     };
 
     const plaintext = JSON.stringify(state);

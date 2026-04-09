@@ -1,5 +1,5 @@
 import { v4 as uuidv4 } from 'uuid';
-import type { MemoryEntry, MemoryTier, RecallContext } from '@logicbridge/shared';
+import type { MemoryEntry, MemoryTier, PendingTask, RecallContext } from '@logicbridge/shared';
 import { L1Cache } from './L1Cache.js';
 import { L2ProjectMemory } from './L2ProjectMemory.js';
 import { L3GlobalKnowledge } from './L3GlobalKnowledge.js';
@@ -8,6 +8,7 @@ export class MemoryOrchestrator {
   private readonly l1 = new L1Cache();
   private readonly l2 = new L2ProjectMemory();
   private readonly l3 = new L3GlobalKnowledge();
+  private readonly pendingTasks = new Map<string, PendingTask[]>();
 
   async recall(query: string, ctx: RecallContext): Promise<MemoryEntry[]> {
     const tiers = ctx.tiers ?? ['L1', 'L2', 'L3'];
@@ -78,7 +79,7 @@ export class MemoryOrchestrator {
     entryId: string,
     ctx: { sessionId?: string; projectId?: string; userId: string },
   ): Promise<void> {
-    if (ctx.sessionId) this.l1.clearSession(ctx.sessionId);
+    if (ctx.sessionId) this.l1.delete(ctx.sessionId, entryId);
     if (ctx.projectId) await this.l2.delete(entryId, ctx.projectId);
     await this.l3.delete(entryId, ctx.userId);
   }
@@ -89,5 +90,15 @@ export class MemoryOrchestrator {
 
   restoreSession(sessionId: string, entries: MemoryEntry[]): void {
     this.l1.restore(sessionId, entries);
+  }
+
+  addTask(sessionId: string, task: PendingTask): void {
+    const tasks = this.pendingTasks.get(sessionId) ?? [];
+    tasks.push(task);
+    this.pendingTasks.set(sessionId, tasks);
+  }
+
+  getTasks(sessionId: string): PendingTask[] {
+    return this.pendingTasks.get(sessionId) ?? [];
   }
 }
